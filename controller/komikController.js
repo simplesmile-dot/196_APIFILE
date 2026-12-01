@@ -1,69 +1,197 @@
-async function update(req, res) {
-  const { id } = req.params;
-  const {
-    judul,
-    sinopsis,
-    tahun_terbit,
-    penulis_id,
-    genre_ids
-  } = req.body;
+const db = require("../models");
 
-  const komik = await Komik.findByPk(id);
-  if (!komik) {
-    return res.status(404).json({
-      message: "Komik tidak ditemukan."
-    });
-  }
+const Komik = db.Komik;
+const Penulis = db.Penulis;
+const Genre = db.Genre;
 
-  await komik.update({
-    judul,
-    sinopsis,
-    tahun_terbit,
-    penulis_id
-  });
+async function getAll(req, res) {
+    try {
+        const komik = await Komik.findAll({
+            include: [
+                {
+                    model: Penulis,
+                    as: "penulis",
+                    attributes: ["id", "nama", "email"]
+                },
+                {
+                    model: Genre,
+                    as: "genre",
+                    through: {
+                        attributes: []
+                    }
+                }
+            ]
+        });
 
-  if (genre_ids) {
-    const genres = await Genre.findAll({
-      where: { id: genre_ids }
-    });
-    await komik.setGenre(genres);
-  }
+        return res.status(200).json(komik);
 
-  const result = await Komik.findByPk(id, {
-    include: [
-      { model: Penulis, as: "penulis" },
-      { model: Genre, as: "genre", through: { attributes: [] } }
-    ]
-  });
-
-  return res.status(200).json({
-    message: "Komik berhasil diperbarui",
-    data: result
-  });
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
 }
 
-const remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const komik = await Komik.findByPk(id);
-    if (!komik) {
-      return res.status(404).json({
-        message: "Komik tidak ditemukan."
-      });
+async function create(req, res) {
+    try {
+        const {
+            judul,
+            sinopsis,
+            tahun_terbit,
+            penulis_id,
+            genre_ids
+        } = req.body;
+
+        const penulis = await Penulis.findByPk(penulis_id);
+        if (!penulis) {
+            return res.status(404).json({
+                message: "Penulis tidak ditemukan."
+            });
+        }
+
+        const gambar = req.file
+            ? req.file.filename
+            : null;
+
+        const komik = await Komik.create({
+            judul,
+            sinopsis,
+            tahun_terbit,
+            gambar,
+            penulis_id
+        });
+
+        if (genre_ids && genre_ids.length > 0) {
+            const genres = await Genre.findAll({
+                where: {
+                    id: genre_ids
+                }
+            });
+
+            await komik.setGenre(genres);
+        }
+
+        const result = await Komik.findByPk(komik.id, {
+            include: [
+                {
+                    model: Penulis,
+                    as: "penulis"
+                },
+                {
+                    model: Genre,
+                    as: "genre",
+                    through: {
+                        attributes: []
+                    }
+                }
+            ]
+        });
+
+        return res.status(201).json({
+            message: "Komik berhasil ditambahkan.",
+            data: result
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
     }
-    await komik.destroy();
-    return res.status(200).json({
-      message: "Komik berhasil dihapus."
-    });
-  } catch (error) {
-    return res.status(500).json({
-      message: error.message
-    });
-  }
-};
+}
+
+async function update(req, res) {
+    try {
+        const { id } = req.params;
+
+        const {
+            judul,
+            sinopsis,
+            tahun_terbit,
+            penulis_id,
+            genre_ids
+        } = req.body;
+
+        const komik = await Komik.findByPk(id);
+
+        if (!komik) {
+            return res.status(404).json({
+                message: "Komik tidak ditemukan."
+            });
+        }
+
+        await komik.update({
+            judul,
+            sinopsis,
+            tahun_terbit,
+            penulis_id
+        });
+
+        if (genre_ids) {
+            const genres = await Genre.findAll({
+                where: {
+                    id: genre_ids
+                }
+            });
+
+            await komik.setGenre(genres);
+        }
+
+        const result = await Komik.findByPk(id, {
+            include: [
+                {
+                    model: Penulis,
+                    as: "penulis"
+                },
+                {
+                    model: Genre,
+                    as: "genre",
+                    through: {
+                        attributes: []
+                    }
+                }
+            ]
+        });
+
+        return res.status(200).json({
+            message: "Komik berhasil diperbarui.",
+            data: result
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
+}
+
+async function remove(req, res) {
+    try {
+        const { id } = req.params;
+
+        const komik = await Komik.findByPk(id);
+
+        if (!komik) {
+            return res.status(404).json({
+                message: "Komik tidak ditemukan."
+            });
+        }
+
+        await komik.destroy();
+
+        return res.status(200).json({
+            message: "Komik berhasil dihapus."
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
+}
 
 module.exports = {
-  getAll,
-  update,
-  remove
+    getAll,
+    create,
+    update,
+    remove
 };
